@@ -30,6 +30,8 @@ import (
 	"github.com/CarterPerez-dev/hive/internal/ui"
 	"github.com/CarterPerez-dev/hive/pkg/types"
 	"github.com/CarterPerez-dev/hive/internal/alert"
+	"github.com/CarterPerez-dev/hive/internal/export"
+
 )
 
 func newCentralCmd() *cobra.Command {
@@ -102,6 +104,17 @@ func runCentral(ctx context.Context) error {
 		redisStreamer, geoLookup, detector, tracker, logger,
 	)
 
+	var exporter *export.Manager
+	if cfg.Export.Enabled {
+		exporter, err = export.New(cfg, detector.Index(), &logger)
+		if err != nil {
+			return fmt.Errorf("configuring export: %w", err)
+		}
+		if exporter != nil {
+			proc.SetExporter(exporter)
+		}
+	}
+
 	corr := fleet.NewCorrelator(cfg.Cluster.CorrelationWindow)
 	hub := sensorrpc.NewHub(
 		cfg, bus, pgStore, tracker, corr, &logger,
@@ -122,5 +135,8 @@ func runCentral(ctx context.Context) error {
 	g.Go(func() error { return proc.Start(ctx) })
 	g.Go(func() error { return hub.Start(ctx) })
 	g.Go(func() error { return apiSvc.Start(ctx) })
+	if exporter != nil {
+		g.Go(func() error { return exporter.Start(ctx) })
+	}
 	return g.Wait()
 }

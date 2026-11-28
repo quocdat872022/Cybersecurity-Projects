@@ -42,6 +42,7 @@ import (
 	"github.com/CarterPerez-dev/hive/internal/ui"
 	"github.com/CarterPerez-dev/hive/pkg/types"
 	"github.com/CarterPerez-dev/hive/internal/alert"
+	"github.com/CarterPerez-dev/hive/internal/export"
 
 )
 
@@ -90,6 +91,16 @@ func runServe(ctx context.Context) error {
 		return fmt.Errorf("creating table partitions: %w", err)
 	}
 
+	if err := pgStore.UpsertSensor(ctx, &types.Sensor{
+		ID:        cfg.Sensor.ID,
+		Hostname:  cfg.Sensor.Hostname,
+		Region:    cfg.Sensor.Region,
+		Services:  []string{"ssh", "http", "ftp", "smb", "mysql", "redis", "telnet", "smtp"},
+		StartedAt: time.Now().UTC(),
+	}); err != nil {
+		return fmt.Errorf("registering sensor: %w", err)
+	}
+
 	redisStreamer, err := store.NewRedisStreamer(
 		cfg.Stream.URL, cfg.Stream.Password,
 	)
@@ -134,6 +145,17 @@ func runServe(ctx context.Context) error {
 	services := buildServices(
 		cfg, bus, &logger, tracker, limiter,
 	)
+
+	if cfg.Export.Enabled {
+		exporter, err := export.New(cfg, detector.Index(), &logger)
+		if err != nil {
+			return fmt.Errorf("configuring export: %w", err)
+		}
+		if exporter != nil { // avoid a typed-nil in the interface
+			proc.SetExporter(exporter)
+			services = append(services, exporter)
+		}
+	}
 
 	alertStore := alert.NewStore(config.DefaultAlertHistory)
 	apiSvc := api.New(

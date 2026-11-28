@@ -623,6 +623,6 @@ Track your progress:
 - [x] Intermediate 5: Session Threat Scoring
 - [x] Intermediate 6: Webhook Alerting
 - [x] Advanced 7: Multi-Sensor Deployment
-- [ ] Advanced 8: SIEM Integration Pipeline
+- [x] Advanced 8: SIEM Integration Pipeline
 - [ ] Expert 9: ML-Based Anomaly Detection
 - [ ] Expert 10: Attacker Playbook Reconstruction

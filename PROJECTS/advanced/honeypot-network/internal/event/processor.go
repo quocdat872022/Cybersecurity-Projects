@@ -44,6 +44,10 @@ type DataStore interface {
 	UpsertIOC(ctx context.Context, ioc *types.IOC) error
 }
 
+type EventExporter interface {
+	Export(ev *types.Event, dets []*types.MITREDetection)
+}
+
 type EventStreamer interface {
 	PublishEvent(ctx context.Context, ev *types.Event) error
 }
@@ -59,6 +63,7 @@ type Processor struct {
 	tracker   *session.Tracker
 	logger    zerolog.Logger
 	eventCh   <-chan *types.Event
+	exporter EventExporter
 }
 
 func NewProcessor(
@@ -126,6 +131,7 @@ func (p *Processor) process(
 	detections := p.detectTechniques(ev)
 	p.scoreEvent(ev, detections)
 	p.persist(ctx, ev, detections)
+	p.export(ev, detections)
 	p.stream(ctx, ev)
 }
 
@@ -229,6 +235,17 @@ func (p *Processor) persist(
 	p.persistIOCs(ctx, ev)
 }
 
+func (p *Processor) SetExporter(e EventExporter) { p.exporter = e }
+
+func (p *Processor) export(
+	ev *types.Event, dets []*types.MITREDetection,
+) {
+	if p.exporter == nil {
+		return
+	}
+	p.exporter.Export(ev, dets)
+}
+
 func (p *Processor) persistIOCs(
 	ctx context.Context, ev *types.Event,
 ) {
@@ -262,6 +279,8 @@ func (p *Processor) stream(
 			Msg("failed to stream event")
 	}
 }
+
+
 
 func extractCredential(ev *types.Event) *types.Credential {
 	if len(ev.ServiceData) == 0 {

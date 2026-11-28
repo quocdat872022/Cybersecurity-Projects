@@ -1,0 +1,49 @@
+# ©AngelaMos | 2026
+# compose.siem.yml
+#
+# Local SIEM for testing the export pipeline (security disabled,
+# dev only):
+#   docker compose -f dev.compose.yml -f compose.siem.yml up -d
+# Kibana: http://localhost:5601  (Discover -> data view "hive-events-*")
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - siem-esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.3
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  backend:
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      HIVE_EXPORT_ENABLED: "true"
+      HIVE_EXPORT_ES_URL: http://elasticsearch:9200
+      # Also ship CEF to a collector on the host (tools/syslog-receiver.py):
+      # HIVE_EXPORT_SYSLOG_ADDR: host.docker.internal:5514
+      # HIVE_EXPORT_SYSLOG_NETWORK: tcp
+      # HIVE_EXPORT_SYSLOG_FORMAT: cef
+
+volumes:
+  siem-esdata:

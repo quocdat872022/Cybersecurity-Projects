@@ -40,6 +40,7 @@ type Config struct {
 	Log      LogConfig      `yaml:"log"`
 	Alert    AlertConfig    `yaml:"alert"`
 	Cluster ClusterConfig	`yaml:"cluster"`
+	Export   ExportConfig   `yaml:"export"`
 }
 
 type SensorConfig struct {
@@ -238,6 +239,7 @@ func Default() *Config {
 			MinScore: DefaultAlertMinScore,
 		},
 		Cluster: DefaultCluster(),
+		Export: DefaultExport(),
 	}
 }
 
@@ -314,6 +316,7 @@ func applyEnvOverrides(cfg *Config) {
 	applyBoolOverride("HIVE_REDIS_ENABLED", &cfg.Redis.Enabled)
 	applyAlertOverrides(cfg)
 	applyClusterEnv(cfg)
+	applyExportEnv(cfg)
 }
 
 func applyPortOverride(envKey string, target *int) {
